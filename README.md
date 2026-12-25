@@ -3,12 +3,15 @@
 Programmieren lernen mit einem kleinen Roboter in 3D: Befehle zusammensetzen, starten, zusehen.
 Läuft im Browser, ohne Konto, ohne Werbung, ohne Tracking. Der Spielstand bleibt auf dem Gerät.
 
-## Stand
+## Spielarten
 
-- **Stufe 1 (fertig):** geführtes Tutorial, 8 Missionen, 6 Aufgaben zur Fehlersuche
-- **Stufe 2:** Baumodus (eigene Level bauen)
-- **Stufe 3:** Schaltzentrale mit Wenn-dann-Regeln
-- **Stufe 4:** Werkstatt (K-7 ausrüsten)
+- **Missionen:** 8 Level mit Befehlen und Schleifen
+- **Fehlersuche:** 6 kaputte Programme reparieren
+- **Baumodus:** eigene Level auf 7×7 Feldern bauen, die App prüft, ob sie lösbar sind (3 Speicherplätze)
+- **Schaltzentrale:** 6 Aufträge mit Wenn-dann-Regeln
+- **Werkstatt:** 6 Aufträge mit Sprungdüse, Greifer und Laser
+
+Jede Spielart beginnt beim ersten Mal mit einem kurzen Tutorial (wiederholbar über **?**).
 
 ## Online stellen (GitHub Pages)
 
@@ -24,7 +27,8 @@ Läuft im Browser, ohne Konto, ohne Werbung, ohne Tracking. Der Spielstand bleib
 |---|---|
 | `js/levels.js` | alle Level als einfache Textkarten |
 | `js/tutorials.js` | Texte und Schritte der Tutorials |
-| `js/engine.js` | Spiellogik |
+| `js/engine.js` | Spiellogik und Prüfung, ob ein Level lösbar ist |
+| `js/build.js` | Baumodus |
 | `js/scene.js` | 3D-Darstellung |
 | `js/main.js` | Bedienung und Menü |
 | `vendor/` | [three.js](https://threejs.org) (MIT-Lizenz) |

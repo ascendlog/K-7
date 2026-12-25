@@ -1,7 +1,7 @@
 // Führt Schritt für Schritt durch ein Tutorial.
-// Schritt: { text, button?, allow?, until?, when?, done?, hl?, enter? }
+// Schritt: { text, button?, allow?, until?, when?, done?, hl?, mark?, enter? }
 
-export function createCoach({ box, text, next, skip }) {
+export function createCoach({ box, text, next, skip, point }) {
   let steps = null;
   let index = 0;
   let onEnd = null;
@@ -22,6 +22,7 @@ export function createCoach({ box, text, next, skip }) {
       next.hidden = !step.button;
       next.textContent = step.button || '';
     }
+    point?.(step?.mark || null);
     highlight();
   }
 

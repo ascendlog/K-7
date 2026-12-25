@@ -1,32 +1,55 @@
-// Bedienung: Programm bauen, ausführen, Menü und Tutorials.
-import { size, flatten, simulate, parse, newId } from './engine.js';
-import { MISSIONS, DEBUG } from './levels.js';
+// Bedienung: Programme, Regeln und eigene Level, Ausführen, Menü und Tutorials.
+import { size, flatten, simulate, simulateRules, parse, newId } from './engine.js';
+import { MISSIONS, DEBUG, RULES, WORKSHOP } from './levels.js';
+import { GRID, BRUSHES, emptyLevel, paint, check } from './build.js';
 import { createScene } from './scene.js';
 import { createCoach } from './coach.js';
 import { tutorial, LOOP_MISSION } from './tutorials.js';
 import { loadSave, persist, play } from './util.js';
 
 const $ = (selector) => document.querySelector(selector);
-const NAMES = { F: '▲ Vor', L: '↺ Links', R: '↻ Rechts', W: '⟳ Schleife' };
+const NAMES = {
+  F: '▲ Vor', L: '↺ Links', R: '↻ Rechts', W: '⟳ Schleife',
+  J: '⤴ Sprung', G: '✊ Greifer', Z: '✦ Laser', B: '═ Brücke',
+};
+const TOOLS = [['J', 'Sprungdüse'], ['G', 'Greifer'], ['Z', 'Laser']];
+const CONDITIONS = {
+  gelb: '🟨 Auf gelber Platte', blau: '🟦 Auf blauer Platte',
+  abgrund: '⚠ Abgrund vorn', sonst: '▶ Sonst',
+};
 const MODES = {
   mission: { title: 'Missionen', word: 'Mission', levels: MISSIONS },
   debug: { title: 'Fehlersuche', word: 'Fehler', levels: DEBUG },
+  build: { title: 'Baumodus', word: 'Mein Level', levels: null },
+  rules: { title: 'Schaltzentrale', word: 'Auftrag', levels: RULES },
+  shop: { title: 'Werkstatt', word: 'Auftrag', levels: WORKSHOP },
 };
-const LATER = [
-  ['Baumodus', 'Eigene Level bauen', 2],
-  ['Schaltzentrale', 'Wenn das passiert, dann …', 3],
-  ['Werkstatt', 'K-7 ausrüsten', 4],
-];
+const FAILS = {
+  fall: 'Abgestürzt!',
+  rock: 'Rumms! Da steht ein Felsen.',
+  crate: 'Da steht eine Kiste im Weg.',
+  jump: 'Direkt vor mir ist etwas zu hoch zum Drüberspringen.',
+};
+const RESULTS = {
+  incomplete: 'Fast! Es fehlt noch mindestens eine Energiezelle.',
+  loop: 'Ich drehe mich im Kreis. Ändere eine Regel.',
+  idle: 'Ich bleibe stehen: Für diese Lage habe ich keine Regel.',
+};
 
 const save = loadSave();
 const state = {
   mode: 'mission', index: 0, level: MISSIONS[0],
   program: [], selected: null, inserting: false, openLoop: null,
+  rules: {}, tools: '',
+  editing: false, scratch: false, draft: null, brush: '#', history: [], best: 0,
   running: false, stepper: null, failed: null, token: 0,
 };
 
 let scene = null;
-const coach = createCoach({ box: $('#coach'), text: $('#coach-text'), next: $('#coach-next'), skip: $('#coach-skip') });
+const coach = createCoach({
+  box: $('#coach'), text: $('#coach-text'), next: $('#coach-next'), skip: $('#coach-skip'),
+  point: (cell) => scene?.point(cell),
+});
 const sound = (name) => { if (!save.mute) play(name); };
 const message = (text) => { $('#msg').textContent = text; };
 
@@ -36,10 +59,15 @@ function gate(action, data) {
   return false;
 }
 
-function button(label, onClick, attributes = {}) {
-  const el = document.createElement('button');
-  el.textContent = label;
+function element(tag, attributes = {}, ...children) {
+  const el = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+  el.append(...children);
+  return el;
+}
+
+function button(label, onClick, attributes = {}) {
+  const el = element('button', attributes, label);
   el.addEventListener('click', onClick);
   return el;
 }
@@ -55,8 +83,7 @@ function commandButton(node) {
 
 function loopBox(loop) {
   const open = state.openLoop === loop;
-  const box = document.createElement('div');
-  box.className = `loop${open ? ' open' : ''}`;
+  const box = element('div', { class: `loop${open ? ' open' : ''}` });
   box.append(button(`⟳ ${loop.n}×`, () => count(loop), { class: 'lh', 'aria-label': 'Anzahl ändern' }));
   box.append(...loop.body.map(commandButton));
   box.append(button(open ? '✔' : '＋', () => toggleLoop(loop), { class: 'mini', 'aria-label': open ? 'Schleife fertig' : 'In die Schleife einfügen' }));
@@ -64,45 +91,105 @@ function loopBox(loop) {
   return box;
 }
 
-function render() {
-  const { level, mode, index, program, selected, inserting, openLoop, running } = state;
-  const info = MODES[mode];
-  const practice = !info.levels.includes(level);
+function ruleRow(condition) {
+  const actions = ['F', 'L', 'R'];
+  if (state.level.map.some((row) => row.includes('='))) actions.push('B');
+  const row = element('div', {
+    class: `rule${state.failed === condition ? ' failed' : ''}`, 'data-id': condition,
+  });
+  row.append(element('span', {}, CONDITIONS[condition]));
+  row.append(element('div', { class: 'acts' }, ...actions.map((action) => button(
+    NAMES[action], () => setRule(condition, action),
+    { class: state.rules[condition] === action ? 'on' : '', 'data-rule': `${condition}:${action}` },
+  ))));
+  return row;
+}
 
-  $('#title').textContent = practice ? 'Training' : info.title;
-  $('#levels').replaceChildren(...(practice ? [] : info.levels.map((_, i) => {
-    const solved = save.done[mode].includes(i);
-    return button(solved ? '✓' : String(i + 1), () => openLevel(mode, i), {
-      class: `${i === index ? 'on' : ''}${solved ? ' solved' : ''}`, 'aria-label': `${info.word} ${i + 1}`,
+function levelButtons(practice) {
+  const { mode, index } = state;
+  if (practice) return [];
+  const build = mode === 'build';
+  const list = build ? save.own : MODES[mode].levels;
+  return list.map((entry, i) => {
+    const solved = build ? !!entry : save.done[mode].includes(i);
+    return button(solved && !build ? '✓' : String(i + 1), () => openLevel(mode, i), {
+      class: `${i === index ? 'on' : ''}${solved ? ' solved' : ''}`, 'aria-label': `${MODES[mode].word} ${i + 1}`,
     });
-  })));
-  $('#task').textContent = practice ? level.task : `${info.word} ${index + 1}: ${level.task}`;
+  });
+}
 
-  $('#palette').replaceChildren(...[...level.cmds].map((c) =>
-    button(NAMES[c], () => add(c), { class: c === 'W' ? 'lh' : 'cmd', 'data-cmd': c })));
+function toolButtons() {
+  const { mode, level, editing, tools, brush } = state;
+  if (mode === 'shop') {
+    return [
+      element('small', {}, `Steckplätze belegt: ${tools.length} von ${level.steckplaetze}`),
+      ...TOOLS.map(([id, name]) => button(name, () => equip(id), { class: tools.includes(id) ? 'on' : '', 'data-tool': id })),
+    ];
+  }
+  if (mode !== 'build') return [];
+  if (!editing) return [button('✎ Weiterbauen', backToEditor, { id: 'btn-build' })];
+  return BRUSHES.map(([id, name]) => button(name, () => pickBrush(id), { class: brush === id ? 'on' : '', 'data-brush': id }));
+}
 
-  $('#memory').textContent = `Speicher ${size(program)} / ${level.max}`
-    + (openLoop && !selected ? ' · Befehle landen in der Schleife' : '');
-  $('#program').replaceChildren(...program.map((node) => (node.c === 'W' ? loopBox(node) : commandButton(node))));
+function task(practice) {
+  const { mode, index, level, editing, best } = state;
+  if (practice) return level.task;
+  if (mode === 'build') {
+    if (editing) return 'Wähle unten ein Teil und tippe auf ein Feld. Start noch einmal antippen dreht mich.';
+    return `Dein Level! Der kürzeste Weg hat ${best} Schritte. Schaffst du ihn?`;
+  }
+  return `${MODES[mode].word} ${index + 1}: ${level.task}`;
+}
+
+function render() {
+  const { level, mode, program, selected, inserting, openLoop, running, editing } = state;
+  const rules = mode === 'rules';
+  const practice = !!MODES[mode].levels && !MODES[mode].levels.includes(level);
+
+  $('#title').textContent = practice ? 'Training' : MODES[mode].title;
+  $('#levels').replaceChildren(...levelButtons(practice));
+  $('#task').textContent = task(practice);
+
+  const tools = toolButtons();
+  $('#tools').hidden = !tools.length;
+  $('#tools').replaceChildren(...tools);
+
+  $('#palette').hidden = rules || editing;
+  $('#memory').hidden = rules || editing;
+  $('#program').hidden = editing;
+  $('#program').classList.toggle('rulebook', rules);
+
+  if (rules) {
+    $('#program').replaceChildren(...level.zeilen.map(ruleRow));
+  } else if (!editing) {
+    const commands = [...level.cmds].filter((c) => !'JGZ'.includes(c) || state.tools.includes(c));
+    if (mode === 'shop') commands.push(...state.tools);
+    $('#palette').replaceChildren(...commands.map((c) =>
+      button(NAMES[c], () => add(c), { class: c === 'W' ? 'lh' : 'cmd', 'data-cmd': c })));
+    $('#memory').textContent = `Speicher ${size(program)} / ${level.max}`
+      + (openLoop && !selected ? ' · Befehle landen in der Schleife' : '');
+    $('#program').replaceChildren(...program.map((node) => (node.c === 'W' ? loopBox(node) : commandButton(node))));
+  }
 
   const edit = $('#edit');
   edit.hidden = !selected;
   if (selected) {
-    const hint = document.createElement('span');
-    hint.textContent = inserting ? 'Befehl antippen: wird davor eingefügt' : 'Befehl antippen: ersetzt den markierten';
     edit.replaceChildren(
-      hint,
-      button('✕ Entfernen', () => removeNode(selected, true), { id: 'btn-remove' }),
+      element('span', {}, inserting ? 'Befehl antippen: wird davor eingefügt' : 'Befehl antippen: ersetzt den markierten'),
+      button('✕ Entfernen', () => removeNode(selected), { id: 'btn-remove' }),
       button('⇤ Davor einfügen', toggleInsert, { class: inserting ? 'on' : '' }),
       button('Fertig', deselect),
     );
   }
 
-  $('#btn-run').textContent = running ? '■ Stopp' : '▶ Start';
+  $('#btn-run').textContent = editing ? '▶ Testen' : running ? '■ Stopp' : '▶ Start';
+  $('#btn-step').hidden = editing;
+  $('#btn-undo').hidden = rules;
+  $('#btn-reset').textContent = editing ? '↺ Leeren' : '↺ Neu';
   coach.highlight();
 }
 
-/* ---------- Programm bearbeiten ---------- */
+/* ---------- Programm und Regeln bearbeiten ---------- */
 
 // Nach jeder Änderung steht K-7 wieder am Start
 function changed() {
@@ -145,6 +232,7 @@ function add(c) {
   state.selected = null;
   state.inserting = false;
   render();
+  $(`#program [data-id="${node.id}"]`)?.scrollIntoView({ block: 'nearest' });
   coach.did(`cmd:${c}`);
 }
 
@@ -196,8 +284,43 @@ function toggleLoop(loop) {
   render();
 }
 
+function setRule(condition, action) {
+  const rule = { cond: condition, act: action };
+  if (!gate('rule', rule)) return;
+  state.rules[condition] = state.rules[condition] === action ? null : action;
+  changed();
+  render();
+  coach.did('rule', rule);
+}
+
+// Werkzeug an- oder abbauen
+function equip(id) {
+  if (state.running || !gate('tool', id)) return;
+  const slots = state.level.steckplaetze;
+  if (state.tools.includes(id)) state.tools = state.tools.replace(id, '');
+  else if (state.tools.length < slots) state.tools += id;
+  else if (slots === 1) state.tools = id;
+  else return message('Beide Steckplätze sind belegt. Nimm erst ein Werkzeug ab.');
+
+  // Befehle abgebauter Werkzeuge verschwinden aus dem Programm
+  const usable = (n) => !'JGZ'.includes(n.c) || state.tools.includes(n.c);
+  state.program = state.program.filter(usable);
+  for (const node of state.program) if (node.body) node.body = node.body.filter(usable);
+  scene.setTools(state.tools);
+  changed();
+  state.selected = null;
+  state.inserting = false;
+  render();
+  coach.did('tool', id);
+}
+
 function undo() {
   if (state.running || !gate('undo')) return;
+  if (state.editing) {
+    const previous = state.history.pop();
+    if (previous) setDraft(previous);
+    return;
+  }
   const { program, openLoop } = state;
   if (openLoop?.body.length) openLoop.body.pop();
   else if (program.length) {
@@ -210,7 +333,92 @@ function undo() {
 
 function restart() {
   if (!gate('restart')) return;
-  load(state.level);
+  if (!state.editing) return load(state.level);
+  state.history.push(state.draft);
+  setDraft(emptyLevel());
+}
+
+/* ---------- Baumodus ---------- */
+
+function resetWork() {
+  state.program = [];
+  state.selected = null;
+  state.inserting = false;
+  state.openLoop = null;
+  state.rules = {};
+  state.token += 1;
+  state.running = false;
+  state.stepper = null;
+  state.failed = null;
+  $('#banner').hidden = true;
+  message('');
+}
+
+function openEditor({ scratch = false, draft } = {}) {
+  resetWork();
+  state.editing = true;
+  state.scratch = scratch;
+  state.draft = draft || (!scratch && save.own[state.index]) || emptyLevel();
+  state.level = state.draft;
+  state.history = [];
+  state.brush = '#';
+  state.tools = '';
+  scene.setTools('');
+  scene.load(state.draft, { grid: GRID });
+  render();
+}
+
+function setDraft(level) {
+  state.draft = level;
+  state.level = level;
+  if (!state.scratch) {
+    save.own[state.index] = level;
+    persist(save);
+  }
+  state.token += 1;
+  message('');
+  scene.load(level, { grid: GRID, keepView: true });
+  render();
+}
+
+function tapCell(cell) {
+  if (!cell || !state.editing || !gate('paint', cell)) return;
+  const result = paint(state.draft, cell, state.brush);
+  if (!result) return;
+  if (result.error) return message(result.error);
+  state.history.push(state.draft);
+  sound('turn');
+  setDraft(result.level);
+  coach.did('paint', cell);
+}
+
+function pickBrush(id) {
+  if (!gate('brush', id)) return;
+  state.brush = id;
+  render();
+  coach.did('brush', id);
+}
+
+function testLevel() {
+  if (!gate('run')) return;
+  const { draft, token } = state;
+  message('Ich prüfe dein Level …');
+  // Kurz warten, damit der Hinweis zu sehen ist
+  setTimeout(() => {
+    if (token !== state.token || draft !== state.draft) return;
+    const result = check(draft);
+    if (result.error) return message(result.error);
+    state.editing = false;
+    state.best = result.steps;
+    load({ ...draft, cmds: 'FLRWJGZ', max: 30 });
+    sound('collect');
+    coach.did('tested');
+  }, 40);
+}
+
+function backToEditor() {
+  if (!gate('build')) return;
+  openEditor({ scratch: state.scratch, draft: state.draft });
 }
 
 /* ---------- Ausführen ---------- */
@@ -229,41 +437,52 @@ function mark(id) {
 const LEAD_MS = 200;
 const REST_MS = 150;
 
+const ANIMATIONS = {
+  turn: (e) => { sound('turn'); return scene.turn(e.turn); },
+  move: (e) => { sound('move'); return scene.move(e.to); },
+  jump: (e) => { sound('jump'); return scene.jump(e.to); },
+  fall: (e) => { sound('fall'); return scene.fall(e.to); },
+  bump: (e) => { sound('bump'); return scene.bump(e.to); },
+  laser: (e) => { sound('laser'); return scene.laser(e.target, e.hit); },
+  grab: (e) => { sound('grab'); return scene.grab(e.target, e.got); },
+  place: (e) => { sound('grab'); return scene.place(e.target, e.fill); },
+  bridge: (e) => { if (e.already) return null; sound('switch'); return scene.openBridge(); },
+};
+
 async function animate(event) {
   const token = state.token;
   mark(event.id);
   await scene.wait(LEAD_MS);
   if (token !== state.token) return; // inzwischen gestoppt
-  if (event.type === 'turn') {
-    sound('turn');
-    await scene.turn(event.turn);
-  } else if (event.type === 'move') {
-    sound('move');
-    await scene.move(event.to);
-    if (event.collect && token === state.token) {
-      sound('collect');
-      scene.collect(event.collect);
-    }
-  } else {
-    sound('fall');
-    await scene.fall(event.to);
+  await ANIMATIONS[event.type](event);
+  if (token !== state.token) return;
+  if (event.collect) {
+    sound('collect');
+    scene.collect(event.collect);
+  }
+  if (event.opens) {
+    sound('switch');
+    await scene.openBridge();
   }
   if (token === state.token) await scene.wait(REST_MS);
 }
 
 function prepare() {
-  if (!flatten(state.program).length) {
-    message('Dein Programm ist noch leer.');
+  const rules = state.mode === 'rules';
+  const empty = rules ? !Object.values(state.rules).some(Boolean) : !flatten(state.program).length;
+  if (empty) {
+    message(rules ? 'Gib mir zuerst eine Regel.' : 'Dein Programm ist noch leer.');
     return null;
   }
   changed();
   state.selected = null;
   state.inserting = false;
   state.openLoop = null;
-  return simulate(state.level, state.program);
+  return rules ? simulateRules(state.level, state.rules) : simulate(state.level, state.program);
 }
 
 async function run() {
+  if (state.editing) return testLevel();
   if (state.running) {
     if (!gate('stop')) return;
     changed();
@@ -294,6 +513,7 @@ async function step() {
     render();
   }
   const { stepper, token } = state;
+  if (!stepper.events.length) return finish(stepper);
   state.running = true;
   await animate(stepper.events[stepper.at]);
   if (token !== state.token) return;
@@ -307,7 +527,7 @@ async function finish({ result, events }) {
   state.stepper = null;
   if (result === 'win') {
     const solved = save.done[state.mode];
-    const official = MODES[state.mode].levels.includes(state.level);
+    const official = MODES[state.mode].levels?.includes(state.level);
     if (official && !solved.includes(state.index)) {
       solved.push(state.index);
       persist(save);
@@ -319,47 +539,45 @@ async function finish({ result, events }) {
     if (token !== state.token) return;
     if (coach.active) coach.did('won');
     else showBanner();
-  } else if (result === 'fall') {
-    state.failed = events.at(-1).id;
+  } else if (result === 'fall' || result === 'bump') {
+    const last = events.at(-1);
+    state.failed = last.id;
     render();
-    message('Abgestürzt! Beim rot markierten Befehl ging es schief.');
+    const where = state.mode === 'rules' ? 'Schau dir die rot markierte Regel an.' : 'Beim rot markierten Befehl ging es schief.';
+    message(`${FAILS[last.reason || 'fall']} ${where}`);
     const token = state.token;
-    await scene.wait(500);
+    await scene.wait(600);
     if (token !== state.token) return;
     scene.reset();
     coach.did('fell');
   } else {
     render();
-    message('Fast! Es fehlt noch mindestens eine Energiezelle.');
+    message(RESULTS[result]);
   }
 }
 
 function showBanner() {
   const { mode, index } = state;
-  const last = index >= MODES[mode].levels.length - 1;
-  const title = document.createElement('strong');
-  title.textContent = 'Geschafft!';
-  $('#banner').replaceChildren(title, last
-    ? button('Zur Zentrale', showHome, { class: 'primary' })
-    : button('Weiter →', () => openLevel(mode, index + 1), { class: 'primary' }));
+  let next;
+  if (mode === 'build') next = button('Weiterbauen', backToEditor, { class: 'primary' });
+  else if (index >= MODES[mode].levels.length - 1) next = button('Zur Zentrale', showHome, { class: 'primary' });
+  else next = button('Weiter →', () => openLevel(mode, index + 1), { class: 'primary' });
+  $('#banner').replaceChildren(element('strong', {}, 'Geschafft!'), next);
   $('#banner').hidden = false;
 }
 
 /* ---------- Level, Menü, Tutorials ---------- */
 
 function load(level) {
+  const list = MODES[state.mode].levels;
+  if (list?.includes(level)) state.index = list.indexOf(level);
+  resetWork();
+  state.editing = false;
   state.level = level;
-  state.program = level.programm ? parse(level.programm) : [];
-  state.selected = null;
-  state.inserting = false;
-  state.openLoop = null;
-  state.token += 1;
-  state.running = false;
-  state.stepper = null;
-  state.failed = null;
+  if (level.programm) state.program = parse(level.programm);
+  state.tools = state.mode === 'build' ? 'JGZ' : '';
+  scene.setTools(state.tools);
   scene.load(level);
-  $('#banner').hidden = true;
-  message('');
   render();
 }
 
@@ -368,24 +586,28 @@ function openLevel(mode, index) {
   $('#home').hidden = true;
   state.mode = mode;
   state.index = index;
+  if (mode === 'build') {
+    openEditor();
+    if (!save.tut.build) startTutorial('build');
+    return;
+  }
   load(MODES[mode].levels[index]);
-  if (mode === 'mission' && state.level.cmds.includes('W') && !save.tut.loop) startTutorial('loop');
-  else if (mode === 'debug' && !save.tut.debug) startTutorial('debug');
+  const needed = mode === 'mission' ? (state.level.cmds.includes('W') && 'loop') : mode;
+  if (needed && !save.tut[needed]) startTutorial(needed);
 }
 
 function startTutorial(name) {
   $('#home').hidden = true;
-  if (name !== 'basic') {
-    state.mode = name === 'loop' ? 'mission' : 'debug';
-    state.index = name === 'loop' ? LOOP_MISSION : 0;
-  } else {
-    state.mode = 'mission';
-    state.index = 0;
-  }
-  coach.start(tutorial(name, load), (skipped) => {
+  state.mode = { basic: 'mission', loop: 'mission' }[name] || name;
+  const slot = state.index;
+  if (name !== 'build') state.index = name === 'loop' ? LOOP_MISSION : 0;
+  const prepareLevel = name === 'build' ? () => openEditor({ scratch: true }) : load;
+
+  coach.start(tutorial(name, prepareLevel), (skipped) => {
     save.tut[name] = true;
     persist(save);
     if (name === 'basic') openLevel('mission', 0);
+    else if (name === 'build') openLevel('build', slot);
     else if (skipped) load(MODES[state.mode].levels[state.index]);
     else {
       render();
@@ -399,30 +621,28 @@ function showHome() {
   changed();
   render();
   const tile = (title, text, note, onClick) => {
-    const el = button('', onClick || (() => {}), { class: 'tile' });
-    el.disabled = !onClick;
-    for (const [tag, content] of [['strong', title], ['span', text], ['em', note]]) {
-      const part = document.createElement(tag);
-      part.textContent = content;
-      el.append(part);
-    }
+    const el = button('', onClick, { class: 'tile' });
+    el.append(element('strong', {}, title), element('span', {}, text), element('em', {}, note));
     return el;
   };
   const progress = (mode) => `${save.done[mode].length} von ${MODES[mode].levels.length} geschafft`;
-  const next = (mode) => Math.max(0, MODES[mode].levels.findIndex((_, i) => !save.done[mode].includes(i)));
+  const open = (mode) => () => openLevel(mode, Math.max(0, MODES[mode].levels.findIndex((_, i) => !save.done[mode].includes(i))));
+  const built = save.own.filter(Boolean).length;
   $('#tiles').replaceChildren(
-    tile('Missionen', 'Steuere K-7 zur Energie', progress('mission'), () => openLevel('mission', next('mission'))),
-    tile('Fehlersuche', 'Repariere kaputte Programme', progress('debug'), () => openLevel('debug', next('debug'))),
-    ...LATER.map(([title, text, stage]) => tile(title, text, `🔒 kommt in Stufe ${stage}`)),
+    tile('Missionen', 'Steuere K-7 zur Energie', progress('mission'), open('mission')),
+    tile('Fehlersuche', 'Repariere kaputte Programme', progress('debug'), open('debug')),
+    tile('Baumodus', 'Bau eigene Level', `${built} von 3 Plätzen belegt`, () => openLevel('build', 0)),
+    tile('Schaltzentrale', 'Wenn das passiert, dann …', progress('rules'), open('rules')),
+    tile('Werkstatt', 'Rüste K-7 aus', progress('shop'), open('shop')),
   );
   $('#home').hidden = false;
 }
 
 function help() {
   coach.stop();
-  if (state.mode === 'debug') startTutorial('debug');
-  else if (state.level.cmds.includes('W')) startTutorial('loop');
-  else startTutorial('basic');
+  const { mode, level } = state;
+  if (mode === 'mission') startTutorial(level.cmds.includes('W') ? 'loop' : 'basic');
+  else startTutorial(mode);
 }
 
 function updateSound() {
@@ -432,7 +652,7 @@ function updateSound() {
 /* ---------- Start ---------- */
 
 try {
-  scene = createScene($('#c'), { onOrbit: () => coach.did('orbit') });
+  scene = createScene($('#c'), { onOrbit: () => coach.did('orbit'), onTap: tapCell });
 } catch (error) {
   console.error(error);
   document.body.textContent = 'Dieses Gerät kann die 3D-Ansicht leider nicht darstellen.';
@@ -457,6 +677,9 @@ updateSound();
 load(MISSIONS[0]);
 if (save.tut.basic) showHome();
 else startTutorial('basic');
+
+// Nur für automatische Tests
+if (new URLSearchParams(location.search).has('fast')) window.k7 = { scene };
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

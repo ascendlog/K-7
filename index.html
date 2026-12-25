@@ -37,17 +37,20 @@
 
     <section id="panel">
       <p id="task"></p>
+      <div id="tools" hidden></div>
       <div id="palette"></div>
       <small id="memory"></small>
       <div id="program"></div>
       <div id="edit" hidden></div>
-      <div id="controls">
-        <button id="btn-run">▶ Start</button>
-        <button id="btn-step">⏭ Schritt</button>
-        <button id="btn-undo" aria-label="Letzten Befehl löschen">⌫</button>
-        <button id="btn-reset">↺ Neu</button>
+      <div id="footer">
+        <div id="controls">
+          <button id="btn-run">▶ Start</button>
+          <button id="btn-step">⏭ Schritt</button>
+          <button id="btn-undo" aria-label="Letzten Befehl löschen">⌫</button>
+          <button id="btn-reset">↺ Neu</button>
+        </div>
+        <p id="msg" aria-live="polite"></p>
       </div>
-      <p id="msg" aria-live="polite"></p>
     </section>
   </main>
 

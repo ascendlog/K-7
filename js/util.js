@@ -2,7 +2,7 @@
 const KEY = 'k7.save.v1';
 
 export function loadSave() {
-  const empty = { done: { mission: [], debug: [] }, tut: {}, mute: false };
+  const empty = { done: { mission: [], debug: [], rules: [], shop: [] }, own: [null, null, null], tut: {}, mute: false };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (saved) return { ...empty, ...saved, done: { ...empty.done, ...saved.done }, tut: { ...saved.tut } };
@@ -22,6 +22,11 @@ const TONES = {
   collect: [[660, 0.08], [990, 0.12]],
   fall: [[300, 0.12], [200, 0.14], [120, 0.22]],
   win: [[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.25]],
+  jump: [[262, 0.07], [392, 0.07], [523, 0.1]],
+  bump: [[140, 0.09], [95, 0.16]],
+  laser: [[1400, 0.06], [1000, 0.06], [600, 0.12]],
+  grab: [[440, 0.06], [587, 0.08]],
+  switch: [[392, 0.08], [587, 0.08], [784, 0.14]],
 };
 
 let audio;

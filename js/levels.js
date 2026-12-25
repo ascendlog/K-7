@@ -36,6 +36,42 @@ export const DEBUG = [
     dir: 'O', map: ['....*', '...##', '..##.', '.##..', 'S#...'], cmds: 'FLRW', max: 6, programm: '3(FLFL)', loesung: '4(FLFR)' },
 ];
 
+// Schaltzentrale: K-7 fährt selbst nach Regeln. zeilen = welche Bedingungen es gibt.
+export const RULES = [
+  { task: 'Gib K-7 eine Regel, damit er losfährt.',
+    dir: 'O', map: ['S####*'], zeilen: ['sonst'], loesung: { sonst: 'F' } },
+  { task: 'Eine Ecke. Was soll er am Abgrund tun?',
+    dir: 'O', map: ['S##', '..#', '..*'], zeilen: ['abgrund', 'sonst'], loesung: { abgrund: 'R', sonst: 'F' } },
+  { task: 'Die Spirale: ein langer Weg, aber immer dieselben Ecken.',
+    dir: 'O', map: ['S####', '....#', '##*.#', '#...#', '#####'],
+    zeilen: ['abgrund', 'sonst'], loesung: { abgrund: 'R', sonst: 'F' } },
+  { task: 'Farbige Platten: Lege fest, was bei Gelb und bei Blau passiert.',
+    dir: 'O', map: ['..b#b..', '..#.#..', 'S#g.g#*'], zeilen: ['gelb', 'blau', 'sonst'],
+    loesung: { gelb: 'L', blau: 'R', sonst: 'F' } },
+  { task: 'Die Brücke ist eingefahren. Welche Platte soll sie ausfahren?',
+    dir: 'O', map: ['S#g#==#', '......#', '......*'], zeilen: ['gelb', 'abgrund', 'sonst'],
+    loesung: { gelb: 'B', abgrund: 'R', sonst: 'F' } },
+  { task: 'Meisterstück: Alle vier Regeln müssen stimmen.',
+    dir: 'O', map: ['S#g=#..', '....#..', '....b##', '......#', '...*###'],
+    zeilen: ['gelb', 'blau', 'abgrund', 'sonst'], loesung: { gelb: 'B', blau: 'L', abgrund: 'R', sonst: 'F' } },
+];
+
+// Werkstatt: J = Sprungdüse, G = Greifer, Z = Laser. steckplaetze = wie viele passen.
+export const WORKSHOP = [
+  { task: 'Eine Lücke im Weg. Welches Werkzeug hilft?',
+    dir: 'O', map: ['S#.#*'], cmds: 'FLRW', max: 6, steckplaetze: 1, loesung: 'FJF' },
+  { task: 'Ein Felsen versperrt den Weg.',
+    dir: 'O', map: ['S#X#*'], cmds: 'FLRW', max: 7, steckplaetze: 1, loesung: 'FZFFF' },
+  { task: 'Eine Kiste und ein Loch. Fällt dir etwas auf?',
+    dir: 'O', map: ['S#K.#*'], cmds: 'FLRW', max: 9, steckplaetze: 1, loesung: 'FGFGFFF' },
+  { task: 'Zwei Hindernisse, zwei Steckplätze.',
+    dir: 'O', map: ['S#.#X#*'], cmds: 'FLRW', max: 9, steckplaetze: 2, loesung: 'FJZFFF' },
+  { task: 'Trag die Kiste dorthin, wo sie gebraucht wird.',
+    dir: 'O', map: ['S#K#', '....', '...*'], cmds: 'FLRW', max: 10, steckplaetze: 1, loesung: 'FGFFRGFF' },
+  { task: 'Profi-Auftrag: eine doppelt so breite Lücke.',
+    dir: 'O', map: ['S#K#..#*'], cmds: 'FLRW', max: 10, steckplaetze: 2, loesung: 'FGFFGFJF' },
+];
+
 export const PRACTICE = {
   straight: { task: 'Training: geradeaus', dir: 'O', map: ['S#*'], cmds: 'F', max: 4 },
   corner: { task: 'Training: um die Ecke', dir: 'O', map: ['.*', 'S#'], cmds: 'FLR', max: 5 },
