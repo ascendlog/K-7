@@ -1,5 +1,5 @@
 // Macht die App offline nutzbar. Mit Internet wird immer die neueste Version geladen.
-const CACHE = 'k7-v1';
+const CACHE = 'k7-v2';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/main.js', 'js/engine.js', 'js/levels.js', 'js/scene.js', 'js/coach.js', 'js/tutorials.js', 'js/util.js',
