@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0e14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>K-7 Mission</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <button id="btn-home" aria-label="Zur Zentrale">☰</button>
+    <h1 id="title">K-7</h1>
+    <nav id="levels"></nav>
+    <button id="btn-help" aria-label="Anleitung wiederholen">?</button>
+    <button id="btn-sound" aria-label="Ton an oder aus">🔊</button>
+  </header>
+
+  <main>
+    <section id="view">
+      <div id="coach" hidden>
+        <p id="coach-text" aria-live="polite"></p>
+        <div>
+          <button id="coach-skip">Überspringen</button>
+          <button id="coach-next" class="primary">Weiter</button>
+        </div>
+      </div>
+      <div id="stage">
+        <canvas id="c"></canvas>
+        <button id="btn-cam">⟲ Ansicht</button>
+        <div id="banner" hidden></div>
+      </div>
+    </section>
+
+    <section id="panel">
+      <p id="task"></p>
+      <div id="palette"></div>
+      <small id="memory"></small>
+      <div id="program"></div>
+      <div id="edit" hidden></div>
+      <div id="controls">
+        <button id="btn-run">▶ Start</button>
+        <button id="btn-step">⏭ Schritt</button>
+        <button id="btn-undo" aria-label="Letzten Befehl löschen">⌫</button>
+        <button id="btn-reset">↺ Neu</button>
+      </div>
+      <p id="msg" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div id="home" hidden>
+    <h2>K-7 · ZENTRALE</h2>
+    <div id="tiles"></div>
+    <button id="btn-intro">Anleitung ansehen</button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
