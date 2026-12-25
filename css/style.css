@@ -89,7 +89,8 @@ main { flex: 1; display: grid; grid-template-rows: minmax(220px, 1fr) auto; min-
 .mini { min-width: 44px; padding: 0 8px; }
 .cmd.selected { outline: 3px solid #7fd4ff; }
 .cmd.failed { background: #571c28; border-color: #ff4d5e; }
-.cmd.act { outline: 3px solid #fff; background: #2b6c94; }
+.cmd.act { outline: 3px solid #fff; background: #2b6c94; animation: light-up 0.35s ease-out; }
+@keyframes light-up { from { transform: scale(1.15); background: #7fd4ff; } }
 
 #edit { align-items: center; }
 #edit span { width: 100%; font-size: 14px; color: #7fd4ff; }

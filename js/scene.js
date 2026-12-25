@@ -210,7 +210,7 @@ export function createScene(canvas, { onOrbit } = {}) {
 
   function move([x, z]) {
     const from = bot.root.position.clone();
-    return tween(480, (k) => {
+    return tween(700, (k) => {
       const e = ease(k);
       bot.root.position.set(from.x + (x - from.x) * e, 0, from.z + (z - from.z) * e);
       bot.rig.position.y = Math.abs(Math.sin(k * Math.PI * 3)) * 0.015;
@@ -220,7 +220,7 @@ export function createScene(canvas, { onOrbit } = {}) {
 
   function turn(direction) {
     const from = bot.root.rotation.y;
-    return tween(420, (k) => {
+    return tween(600, (k) => {
       bot.root.rotation.y = from - direction * (Math.PI / 2) * ease(k);
       spinWheels(ease(k) * 5);
     });

@@ -218,18 +218,27 @@ function restart() {
 function mark(id) {
   document.querySelectorAll('#program .act').forEach((el) => el.classList.remove('act'));
   const el = $(`#program [data-id="${id}"]`);
-  el?.classList.add('act');
+  if (el) {
+    void el.offsetWidth; // Aufleuchten auch beim selben Befehl neu starten
+    el.classList.add('act');
+  }
   el?.scrollIntoView({ block: 'nearest' });
 }
 
+// Erst leuchtet der Befehl auf, dann bewegt sich K-7, dann eine kurze Pause
+const LEAD_MS = 200;
+const REST_MS = 150;
+
 async function animate(event) {
+  const token = state.token;
   mark(event.id);
+  await scene.wait(LEAD_MS);
+  if (token !== state.token) return; // inzwischen gestoppt
   if (event.type === 'turn') {
     sound('turn');
     await scene.turn(event.turn);
   } else if (event.type === 'move') {
     sound('move');
-    const token = state.token;
     await scene.move(event.to);
     if (event.collect && token === state.token) {
       sound('collect');
@@ -239,6 +248,7 @@ async function animate(event) {
     sound('fall');
     await scene.fall(event.to);
   }
+  if (token === state.token) await scene.wait(REST_MS);
 }
 
 function prepare() {
