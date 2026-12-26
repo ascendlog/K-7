@@ -1,9 +1,9 @@
 // Macht die App offline nutzbar. Mit Internet wird immer die neueste Version geladen.
-const CACHE = 'k7-v3';
+const CACHE = 'k7-v4';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/main.js', 'js/engine.js', 'js/levels.js', 'js/scene.js', 'js/coach.js', 'js/tutorials.js', 'js/util.js', 'js/build.js',
-  'vendor/three.min.js', 'icons/icon-192.png', 'icons/icon-512.png',
+  'vendor/three.min.js', 'icons/k7-192.png', 'icons/k7-512.png',
 ];
 
 self.addEventListener('install', (event) => {
