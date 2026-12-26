@@ -5,11 +5,11 @@ Läuft im Browser, ohne Konto, ohne Werbung, ohne Tracking. Der Spielstand bleib
 
 ## Spielarten
 
-- **Missionen:** 8 Level mit Befehlen und Schleifen
-- **Fehlersuche:** 6 kaputte Programme reparieren
-- **Baumodus:** eigene Level auf 7×7 Feldern bauen, die App prüft, ob sie lösbar sind (3 Speicherplätze)
-- **Schaltzentrale:** 6 Aufträge mit Wenn-dann-Regeln
-- **Werkstatt:** 6 Aufträge mit Sprungdüse, Greifer und Laser
+- **Missionen:** 18 Level mit Befehlen und Schleifen
+- **Fehlersuche:** 14 kaputte Programme reparieren
+- **Baumodus:** eigene Level auf 7×7 Feldern bauen, die App prüft, ob sie lösbar sind (6 Speicherplätze)
+- **Schaltzentrale:** 14 Aufträge mit Wenn-dann-Regeln
+- **Werkstatt:** 14 Aufträge mit Sprungdüse, Greifer und Laser
 
 Jede Spielart beginnt beim ersten Mal mit einem kurzen Tutorial (wiederholbar über **?**).
 

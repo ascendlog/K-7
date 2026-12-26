@@ -2,6 +2,7 @@
 import { solve } from './engine.js';
 
 export const GRID = 7;
+export const SLOTS = 6; // Speicherplätze für eigene Level
 export const BRUSHES = [
   ['#', '■ Platte'], ['*', '⚡ Energie'], ['S', '◎ Start'], ['X', '⬟ Felsen'],
   ['K', '▣ Kiste'], ['=', '═ Brücke'], ['o', '● Schalter'], ['.', '✕ Löschen'],

@@ -1,11 +1,20 @@
 // Spielstand (bleibt nur auf diesem Gerät) und Töne.
+import { SLOTS } from './build.js';
+
 const KEY = 'k7.save.v1';
 
 export function loadSave() {
-  const empty = { done: { mission: [], debug: [], rules: [], shop: [] }, own: [null, null, null], tut: {}, mute: false };
+  const empty = { done: { mission: [], debug: [], rules: [], shop: [] }, own: Array(SLOTS).fill(null), tut: {}, mute: false };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved) return { ...empty, ...saved, done: { ...empty.done, ...saved.done }, tut: { ...saved.tut } };
+    if (saved) {
+      return {
+        ...empty, ...saved,
+        done: { ...empty.done, ...saved.done },
+        own: empty.own.map((_, i) => saved.own?.[i] ?? null),
+        tut: { ...saved.tut },
+      };
+    }
   } catch { /* ohne Speicher weiterspielen */ }
   return empty;
 }

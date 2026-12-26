@@ -1,7 +1,7 @@
 // Bedienung: Programme, Regeln und eigene Level, Ausführen, Menü und Tutorials.
 import { size, flatten, simulate, simulateRules, parse, newId } from './engine.js';
 import { MISSIONS, DEBUG, RULES, WORKSHOP } from './levels.js';
-import { GRID, BRUSHES, emptyLevel, paint, check } from './build.js';
+import { GRID, SLOTS, BRUSHES, emptyLevel, paint, check } from './build.js';
 import { createScene } from './scene.js';
 import { createCoach } from './coach.js';
 import { tutorial, LOOP_MISSION } from './tutorials.js';
@@ -105,17 +105,41 @@ function ruleRow(condition) {
   return row;
 }
 
+const levelCount = (mode) => (mode === 'build' ? SLOTS : MODES[mode].levels.length);
+
+// Kopfzeile: vorheriges Level, Auswahl, nächstes Level
 function levelButtons(practice) {
-  const { mode, index } = state;
   if (practice) return [];
+  const { mode, index } = state;
+  const total = levelCount(mode);
+  const solved = mode !== 'build' && save.done[mode].includes(index);
+  const arrow = (label, to, name) => {
+    const el = button(label, () => openLevel(mode, to), { class: 'arrow', 'aria-label': name });
+    el.disabled = to < 0 || to >= total;
+    return el;
+  };
+  return [
+    arrow('‹', index - 1, 'Zurück'),
+    button(`${solved ? '✓ ' : ''}${index + 1} / ${total} ▾`, showPicker, { id: 'btn-pick', class: solved ? 'solved' : '', 'aria-label': 'Level wählen' }),
+    arrow('›', index + 1, 'Weiter'),
+  ];
+}
+
+function showPicker() {
+  const { mode, index } = state;
   const build = mode === 'build';
-  const list = build ? save.own : MODES[mode].levels;
-  return list.map((entry, i) => {
-    const solved = build ? !!entry : save.done[mode].includes(i);
-    return button(solved && !build ? '✓' : String(i + 1), () => openLevel(mode, i), {
-      class: `${i === index ? 'on' : ''}${solved ? ' solved' : ''}`, 'aria-label': `${MODES[mode].word} ${i + 1}`,
-    });
-  });
+  $('#picker-title').textContent = MODES[mode].title;
+  $('#picker-grid').replaceChildren(...Array.from({ length: levelCount(mode) }, (_, i) => {
+    const done = build ? !!save.own[i] : save.done[mode].includes(i);
+    const note = build ? (done ? 'gebaut' : 'frei') : (done ? '✓' : '');
+    const el = button('', () => {
+      $('#picker').hidden = true;
+      openLevel(mode, i);
+    }, { class: `${i === index ? 'on' : ''}${done ? ' solved' : ''}`, 'aria-label': `${MODES[mode].word} ${i + 1}` });
+    el.append(element('strong', {}, String(i + 1)), element('small', {}, note));
+    return el;
+  }));
+  $('#picker').hidden = false;
 }
 
 function toolButtons() {
@@ -631,7 +655,7 @@ function showHome() {
   $('#tiles').replaceChildren(
     tile('Missionen', 'Steuere K-7 zur Energie', progress('mission'), open('mission')),
     tile('Fehlersuche', 'Repariere kaputte Programme', progress('debug'), open('debug')),
-    tile('Baumodus', 'Bau eigene Level', `${built} von 3 Plätzen belegt`, () => openLevel('build', 0)),
+    tile('Baumodus', 'Bau eigene Level', `${built} von ${SLOTS} Plätzen belegt`, () => openLevel('build', 0)),
     tile('Schaltzentrale', 'Wenn das passiert, dann …', progress('rules'), open('rules')),
     tile('Werkstatt', 'Rüste K-7 aus', progress('shop'), open('shop')),
   );
@@ -664,6 +688,7 @@ $('#btn-step').addEventListener('click', step);
 $('#btn-undo').addEventListener('click', undo);
 $('#btn-reset').addEventListener('click', restart);
 $('#btn-home').addEventListener('click', showHome);
+$('#btn-close').addEventListener('click', () => { $('#picker').hidden = true; });
 $('#btn-help').addEventListener('click', help);
 $('#btn-intro').addEventListener('click', () => startTutorial('basic'));
 $('#btn-cam').addEventListener('click', () => scene.resetView());
