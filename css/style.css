@@ -115,10 +115,12 @@ main { flex: 1; display: grid; grid-template-rows: minmax(220px, 1fr) auto; min-
 .cmd.act { outline: 3px solid #fff; background: #2b6c94; animation: light-up 0.35s ease-out; }
 @keyframes light-up { from { transform: scale(1.15); background: #7fd4ff; } }
 
-#edit { align-items: center; }
+#edit { align-items: center; margin-bottom: 8px; }
 #edit span { width: 100%; font-size: 14px; color: #7fd4ff; }
 #edit button { flex: 1 0 auto; padding: 10px 8px; font-size: 14px; }
 #edit .on { border-color: #7fd4ff; background: #17344a; }
+#edit .move { min-width: 44px; }
+#edit button:disabled { opacity: 0.35; }
 
 #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #tools small { width: 100%; color: #7d93a8; }
@@ -191,6 +193,11 @@ main { flex: 1; display: grid; grid-template-rows: minmax(220px, 1fr) auto; min-
   .rule span { font-size: 13px; }
   #panel .acts button { min-height: 38px; padding: 4px 2px; }
   #msg { min-height: 0; font-size: 14px; }
+}
+
+/* Handy hochkant: beim Bearbeiten mehr Platz, damit das Programm sichtbar bleibt */
+@media (orientation: portrait) {
+  #panel:has(#edit:not([hidden])) { max-height: 66dvh; }
 }
 
 @media (max-width: 620px) {

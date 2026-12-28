@@ -1,5 +1,5 @@
 // Bedienung: Programme, Regeln und eigene Level, Ausführen, Menü und Tutorials.
-import { size, flatten, simulate, simulateRules, parse, newId } from './engine.js';
+import { size, flatten, simulate, simulateRules, parse, newId, canMove, moveNode } from './engine.js';
 import { MISSIONS, DEBUG, RULES, WORKSHOP } from './levels.js';
 import { GRID, SLOTS, BRUSHES, emptyLevel, paint, check } from './build.js';
 import { createScene } from './scene.js';
@@ -199,12 +199,18 @@ function render() {
   edit.hidden = !selected;
   if (selected) {
     edit.replaceChildren(
-      element('span', {}, inserting ? 'Befehl antippen: wird davor eingefügt' : 'Befehl antippen: ersetzt den markierten'),
+      element('span', {}, inserting
+        ? 'Jetzt oben einen Befehl antippen: Er kommt davor.'
+        : '◀ ▶ verschiebt. Ein Befehl von oben ersetzt.'),
+      moveButton(-1, '◀\uFE0E', 'Nach vorn schieben'),
+      moveButton(1, '▶\uFE0E', 'Nach hinten schieben'),
       button('✕ Entfernen', () => removeNode(selected), { id: 'btn-remove' }),
-      button('⇤ Davor einfügen', toggleInsert, { class: inserting ? 'on' : '' }),
+      button('⇤ Davor', toggleInsert, { class: inserting ? 'on' : '', 'aria-label': 'Davor einfügen' }),
       button('Fertig', deselect),
     );
   }
+  // Die Leiste unten darf den markierten Befehl nicht verdecken
+  $('#panel').style.scrollPaddingBottom = `${$('#footer').offsetHeight}px`;
 
   $('#btn-run').textContent = editing ? '▶ Testen' : running ? '■ Stopp' : '▶ Start';
   $('#btn-step').hidden = editing;
@@ -260,11 +266,31 @@ function add(c) {
   coach.did(`cmd:${c}`);
 }
 
+function moveButton(step, label, name) {
+  const el = button(label, () => shift(step), { class: 'move', 'aria-label': name });
+  el.disabled = !canMove(state.program, state.selected, step);
+  return el;
+}
+
+// Scrollt so, dass der markierte Befehl zu sehen ist
+const reveal = () => $('#program .selected')?.scrollIntoView({ block: 'nearest' });
+
+// Markierten Befehl um eine Stelle verschieben
+function shift(step) {
+  if (state.running || !gate('move')) return;
+  if (!moveNode(state.program, state.selected, step)) return;
+  changed();
+  state.inserting = false;
+  render();
+  reveal();
+}
+
 function select(node) {
   if (state.running || !gate('select', node)) return;
   state.selected = state.selected === node ? null : node;
   state.inserting = false;
   render();
+  reveal();
   coach.did('select', node);
 }
 

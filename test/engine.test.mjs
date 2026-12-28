@@ -1,7 +1,7 @@
 // Prüft, dass jedes Level lösbar ist. Aufruf: node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, simulate, simulateRules, solve, size } from '../js/engine.js';
+import { parse, simulate, simulateRules, solve, size, canMove, moveNode } from '../js/engine.js';
 import { MISSIONS, DEBUG, RULES, WORKSHOP } from '../js/levels.js';
 import { emptyLevel, paint, check } from '../js/build.js';
 
@@ -90,4 +90,18 @@ test('Großes leeres Feld wird schnell geprüft', () => {
   const start = Date.now();
   assert.ok(solve(full, 'JGZ') > 0);
   assert.ok(Date.now() - start < 8000);
+});
+
+const text = (program) => program.map((n) => (n.body ? `${n.n}(${text(n.body)})` : n.c)).join('');
+
+test('Befehle lassen sich durch eine Schleife hindurch verschieben', () => {
+  const program = parse('F2(LR)J');
+  const jump = program[2];
+  const seen = [];
+  while (moveNode(program, jump, -1)) seen.push(text(program));
+  assert.deepEqual(seen, ['F2(LRJ)', 'F2(LJR)', 'F2(JLR)', 'FJ2(LR)', 'JF2(LR)']);
+  assert.equal(canMove(program, jump, -1), false);
+  while (moveNode(program, jump, 1));
+  assert.equal(text(program), 'F2(LR)J');
+  assert.equal(size(program), 5);
 });

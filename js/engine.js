@@ -60,6 +60,34 @@ export function parse(text) {
 export const size = (program) =>
   program.reduce((sum, node) => sum + 1 + (node.body ? node.body.length : 0), 0);
 
+const listWith = (program, node) => {
+  const loop = program.find((n) => n.body?.includes(node));
+  return { loop, list: loop ? loop.body : program };
+};
+
+export function canMove(program, node, step) {
+  const { loop, list } = listWith(program, node);
+  return Boolean(loop || list[list.indexOf(node) + step]);
+}
+
+// Verschiebt einen Befehl um eine Stelle (step: -1 oder 1), auch in eine Schleife hinein und heraus
+export function moveNode(program, node, step) {
+  const { loop, list } = listWith(program, node);
+  const at = list.indexOf(node);
+  const next = list[at + step];
+  if (next?.body) {
+    list.splice(at, 1);
+    next.body.splice(step < 0 ? next.body.length : 0, 0, node);
+  } else if (next) {
+    list[at] = next;
+    list[at + step] = node;
+  } else if (loop) {
+    list.splice(at, 1);
+    program.splice(program.indexOf(loop) + (step > 0 ? 1 : 0), 0, node);
+  } else return false;
+  return true;
+}
+
 export function flatten(program) {
   const steps = [];
   for (const node of program) {
